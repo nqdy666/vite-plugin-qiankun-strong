@@ -1,5 +1,5 @@
 {
-  "name": "vite-plugin-qiankun",
+  "name": "vite-plugin-qiankun-strong",
   "version": "1.0.15",
   "description": "vite for qiankun",
   "module": "es/index.js",
@@ -28,7 +28,7 @@
     "dist",
     "es"
   ],
-  "homepage": "https://github.com/tengmaoqing/vite-plugin-qiankun",
+  "homepage": "https://github.com/nqdy666/vite-plugin-qiankun-strong",
   "author": "markteng",
   "license": "MIT",
   "dependencies": {

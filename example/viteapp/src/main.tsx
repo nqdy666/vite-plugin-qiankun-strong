@@ -3,7 +3,7 @@ import ReactDOM from "react-dom";
 import "./index.css";
 import App from "./App";
 
-// vite-plugin-qiankun helper
+// vite-plugin-qiankun-strong helper
 import { renderWithQiankun, qiankunWindow } from "../../../es/helper";
 
 function render(props: any) {
