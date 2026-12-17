@@ -116,6 +116,8 @@ export type MicroOption = {
 }
 type PluginFn = (qiankunName: string, microOption?: MicroOption) => PluginOption;
 
+const hasProtocol = (url: string) => /^(?:[a-z][a-z\d+\-.]*:|\/\/)/i.test(url)
+
 const htmlPlugin: PluginFn = (qiankunName, microOption = {}) => {
   let isProduction: boolean
   let base = ''
@@ -126,13 +128,29 @@ const htmlPlugin: PluginFn = (qiankunName, microOption = {}) => {
     }
     const script$ = $(scriptTag)
     const moduleSrc = script$.attr('src')
-    let appendBase = ''
-    if (microOption.useDevMode && !isProduction) {
-      appendBase = '(window.proxy ? (window.proxy.__INJECTED_PUBLIC_PATH_BY_QIANKUN__ + \'..\') : \'\') + '
-    }
     script$.removeAttr('src')
     script$.removeAttr('type')
-    script$.html(`import(${appendBase}'${moduleSrc}')`)
+    if (!moduleSrc) {
+      return script$
+    }
+    let importSrc = JSON.stringify(moduleSrc)
+    if (microOption.useDevMode && !isProduction) {
+      importSrc = `(window.proxy ? (window.proxy.__INJECTED_PUBLIC_PATH_BY_QIANKUN__ + '..') : '') + ${importSrc}`
+    } else if (isProduction && !hasProtocol(moduleSrc)) {
+      // 生产环境按 qiankun 注入的 publicPath 动态解析入口 URL，适配子应用部署在非根路径 / 不同源 / 动态 publicPath 的场景
+      importSrc = `(function () {
+        var src = ${JSON.stringify(moduleSrc)};
+        var proxy = window.proxy;
+        var publicPath = proxy && proxy.__INJECTED_PUBLIC_PATH_BY_QIANKUN__;
+        if (!publicPath) return src;
+        try {
+          return new URL(src, publicPath).toString();
+        } catch (e) {
+          return src;
+        }
+      })()`
+    }
+    script$.html(`import(${importSrc})`)
     return script$
   }
 
