@@ -1,28 +1,56 @@
 import cheerio, { CheerioAPI, Element } from 'cheerio'
 import { PluginOption } from 'vite'
 
-const createQiankunHelper = (qiankunName: string) => `
-  const createDeffer = (hookName) => {
-    const d = new Promise((resolve, reject) => {
-      window.proxy && (window.proxy[\`vite\${hookName}\`] = resolve)
-    })
-    return props => d.then(fn => fn(props));
-  }
-  const bootstrap = createDeffer('bootstrap');
-  const mount = createDeffer('mount');
-  const unmount = createDeffer('unmount');
-  const update = createDeffer('update');
+export const VIRTUAL_MODULE_ID = 'virtual:vite-plugin-qiankun-strong'
+const RESOLVED_VIRTUAL_MODULE_ID = '\0' + VIRTUAL_MODULE_ID
 
-  ;(global => {
-    global.qiankunName = '${qiankunName}';
-    global['${qiankunName}'] = {
-      bootstrap,
-      mount,
-      unmount,
-      update
+const createQiankunHelper = (qiankunName: string) => {
+  const appName = JSON.stringify(qiankunName)
+  return `
+  (function () {
+    // 脚本在 qiankun 沙盒中同步执行，此时 window.proxy 一定是当前应用的 proxy。
+    // 之后 ESM 模块异步求值时 window.proxy 可能已被同页面的其它微应用覆盖，所以这里先捕获下来。
+    var __qkProxy = window.proxy;
+    var __qkRawWindow = (function () {
+      try {
+        return (0, eval)('window');
+      } catch (e) {
+        return window;
+      }
+    })();
+
+    var createDeffer = function (hookName) {
+      var d = new Promise(function (resolve) {
+        __qkProxy && (__qkProxy['vite' + hookName] = resolve);
+      });
+      return function (props) {
+        return d.then(function (fn) { return fn(props); });
+      };
     };
-  })(window);
+    var lifeCycle = {
+      bootstrap: createDeffer('bootstrap'),
+      mount: createDeffer('mount'),
+      unmount: createDeffer('unmount'),
+      update: createDeffer('update')
+    };
+
+    // 兼容旧版 helper.ts：它通过 window.proxy.qiankunName 读取应用名
+    (function (global) {
+      global.qiankunName = ${appName};
+      global[${appName}] = lifeCycle;
+    })(window);
+
+    // 把同步捕获的 proxy 写到真实 window 的按应用名隔离注册表中，供真实 window 下的 ESM 模块读取
+    if (__qkRawWindow) {
+      var __qkHooks = __qkRawWindow.__QIANKUN_PLUGIN_HOOKS__ || (__qkRawWindow.__QIANKUN_PLUGIN_HOOKS__ = {});
+      __qkHooks[${appName}] = {
+        proxy: __qkProxy || null,
+        poweredByQiankun: !!(__qkProxy && __qkProxy.__POWERED_BY_QIANKUN__)
+      };
+    }
+  })();
 `
+}
 
 // eslint-disable-next-line no-unused-vars
 const replaceSomeScript = ($: CheerioAPI, findStr: string, replaceStr: string = '') => {
@@ -34,15 +62,53 @@ const replaceSomeScript = ($: CheerioAPI, findStr: string, replaceStr: string = 
 }
 
 const createImportFinallyResolve = (qiankunName: string) => {
+  const appName = JSON.stringify(qiankunName)
   return `
-    const qiankunLifeCycle = window.moudleQiankunAppLifeCycles && window.moudleQiankunAppLifeCycles['${qiankunName}'];
-    if (qiankunLifeCycle) {
-      window.proxy.vitemount((props) => qiankunLifeCycle.mount(props));
-      window.proxy.viteunmount((props) => qiankunLifeCycle.unmount(props));
-      window.proxy.vitebootstrap(() => qiankunLifeCycle.bootstrap());
-      window.proxy.viteupdate((props) => qiankunLifeCycle.update(props));
+    if (!__qkProxy) return;
+    const qiankunLifeCycle = window.moudleQiankunAppLifeCycles && window.moudleQiankunAppLifeCycles[${appName}];
+    if (!qiankunLifeCycle) {
+      console.error('[vite-plugin-qiankun-strong] lifecycle for app ' + ${appName} + ' was not registered; make sure the entry module calls renderWithQiankun from "virtual:vite-plugin-qiankun-strong" (or helper) synchronously');
+      return;
     }
+    __qkProxy.vitemount((props) => qiankunLifeCycle.mount(props));
+    __qkProxy.viteunmount((props) => qiankunLifeCycle.unmount(props));
+    __qkProxy.vitebootstrap(() => qiankunLifeCycle.bootstrap());
+    __qkProxy.viteupdate((props) => qiankunLifeCycle.update(props));
   `
+}
+
+const createVirtualModuleCode = (qiankunName: string) => {
+  const appName = JSON.stringify(qiankunName)
+  return `
+const __qkAppName = ${appName};
+
+export const qiankunName = __qkAppName;
+
+export const getQiankunWindow = () => {
+  if (typeof window === 'undefined') return {};
+  const hooks = window.__QIANKUN_PLUGIN_HOOKS__;
+  const hook = hooks && hooks[__qkAppName];
+  if (hook && hook.proxy) return hook.proxy;
+  return window;
+};
+
+export const qiankunWindow = getQiankunWindow();
+
+export const isQiankun = () => {
+  const win = getQiankunWindow();
+  return !!(win && win.__POWERED_BY_QIANKUN__);
+};
+
+export const renderWithQiankun = (qiankunLifeCycle) => {
+  if (!isQiankun()) return;
+  if (!window.moudleQiankunAppLifeCycles) {
+    window.moudleQiankunAppLifeCycles = {};
+  }
+  window.moudleQiankunAppLifeCycles[__qkAppName] = qiankunLifeCycle;
+};
+
+export default renderWithQiankun;
+`
 }
 
 export type MicroOption = {
@@ -72,6 +138,21 @@ const htmlPlugin: PluginFn = (qiankunName, microOption = {}) => {
 
   return {
     name: 'qiankun-html-transform',
+
+    resolveId (id) {
+      if (id === VIRTUAL_MODULE_ID) {
+        return RESOLVED_VIRTUAL_MODULE_ID
+      }
+      return null
+    },
+
+    load (id) {
+      if (id === RESOLVED_VIRTUAL_MODULE_ID) {
+        return createVirtualModuleCode(qiankunName)
+      }
+      return null
+    },
+
     configResolved (config) {
       isProduction = config.command === 'build' || config.isProduction
       base = config.base
@@ -108,9 +189,15 @@ const htmlPlugin: PluginFn = (qiankunName, microOption = {}) => {
       moduleTags.each((i, moduleTag) => {
         const script$ = module2DynamicImport($, moduleTag)
         if (len - 1 === i) {
-          script$?.html(`${script$.html()}.finally(() => {
-            ${createImportFinallyResolve(qiankunName)}
-          })`)
+          const importCode = script$?.html()
+          script$?.html(`(function () {
+            const __qkProxy = window.proxy;
+            ${importCode}.catch((error) => {
+              console.error('[vite-plugin-qiankun-strong] failed to load entry module of app ' + ${JSON.stringify(qiankunName)} + ':', error);
+            }).finally(() => {
+              ${createImportFinallyResolve(qiankunName)}
+            });
+          })()`)
         }
       })
 

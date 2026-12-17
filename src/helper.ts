@@ -16,16 +16,49 @@ export interface QiankunWindow {
   [x: string]: any
 }
 
+export type QiankunHookRecord = {
+  proxy: QiankunWindow | null;
+  poweredByQiankun: boolean;
+};
+
+declare global {
+  interface Window {
+    __QIANKUN_PLUGIN_HOOKS__?: Record<string, QiankunHookRecord>;
+  }
+}
+
+// 兼容旧版用法：模块求值时尽快读到 window.proxy。
+// 注意：new Promise 实现中 ESM 模块异步求值时 window.proxy 可能已被其它微应用覆盖，
+// 新代码应优先使用插件提供的 "virtual:vite-plugin-qiankun-strong" 模块。
 export const qiankunWindow: QiankunWindow = typeof window !== 'undefined' ? (window.proxy || window) : {}
 
-export const renderWithQiankun = (qiankunLifeCycle: QiankunLifeCycle) => {
+// 从真实 window 上按应用名读取入口脚本同步捕获的 proxy，避免依赖全局单槽位 window.proxy
+export const getQiankunWindow = (qiankunName?: string): QiankunWindow => {
+  if (typeof window === 'undefined') {
+    return {}
+  }
+  if (qiankunName) {
+    const hook = window.__QIANKUN_PLUGIN_HOOKS__ && window.__QIANKUN_PLUGIN_HOOKS__[qiankunName]
+    if (hook && hook.proxy) {
+      return hook.proxy
+    }
+  }
+  return qiankunWindow
+}
+
+export const renderWithQiankun = (qiankunLifeCycle: QiankunLifeCycle, qiankunName?: string) => {
+  // 传了 qiankunName 时按应用名读取各自捕获的 proxy；未传则回退旧行为
+  const targetWindow = qiankunName ? getQiankunWindow(qiankunName) : qiankunWindow
   // 函数只有一次执行机会，需要把生命周期赋值给全局
-  if (qiankunWindow?.__POWERED_BY_QIANKUN__) {
+  if (targetWindow?.__POWERED_BY_QIANKUN__) {
     if (!window.moudleQiankunAppLifeCycles) {
       window.moudleQiankunAppLifeCycles = {}
     }
-    if (qiankunWindow.qiankunName) {
-      window.moudleQiankunAppLifeCycles[qiankunWindow.qiankunName] = qiankunLifeCycle
+    const appName = qiankunName || targetWindow.qiankunName
+    if (appName) {
+      window.moudleQiankunAppLifeCycles[appName] = qiankunLifeCycle
+    } else {
+      console.error('[vite-plugin-qiankun-strong] failed to resolve qiankun app name while registering lifecycle; use "virtual:vite-plugin-qiankun-strong" or pass qiankunName explicitly')
     }
   }
 }
