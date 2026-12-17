@@ -29,7 +29,7 @@ declare global {
 
 // 兼容旧版用法：模块求值时尽快读到 window.proxy。
 // 注意：new Promise 实现中 ESM 模块异步求值时 window.proxy 可能已被其它微应用覆盖，
-// 新代码应优先使用插件提供的 "virtual:vite-plugin-qiankun-strong" 模块。
+// 多微应用并发挂载场景请使用 getQiankunWindow(qiankunName) 或传入 qiankunName。
 export const qiankunWindow: QiankunWindow = typeof window !== 'undefined' ? (window.proxy || window) : {}
 
 // 从真实 window 上按应用名读取入口脚本同步捕获的 proxy，避免依赖全局单槽位 window.proxy
@@ -58,7 +58,7 @@ export const renderWithQiankun = (qiankunLifeCycle: QiankunLifeCycle, qiankunNam
     if (appName) {
       window.moudleQiankunAppLifeCycles[appName] = qiankunLifeCycle
     } else {
-      console.error('[vite-plugin-qiankun-strong] failed to resolve qiankun app name while registering lifecycle; use "virtual:vite-plugin-qiankun-strong" or pass qiankunName explicitly')
+      console.error('[vite-plugin-qiankun-strong] failed to resolve qiankun app name while registering lifecycle; pass qiankunName explicitly')
     }
   }
 }

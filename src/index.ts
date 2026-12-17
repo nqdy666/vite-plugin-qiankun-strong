@@ -67,7 +67,7 @@ const createImportFinallyResolve = (qiankunName: string) => {
     if (!__qkProxy) return;
     const qiankunLifeCycle = window.moudleQiankunAppLifeCycles && window.moudleQiankunAppLifeCycles[${appName}];
     if (!qiankunLifeCycle) {
-      console.error('[vite-plugin-qiankun-strong] lifecycle for app ' + ${appName} + ' was not registered; make sure the entry module calls renderWithQiankun from "virtual:vite-plugin-qiankun-strong" (or helper) synchronously');
+      console.error('[vite-plugin-qiankun-strong] lifecycle for app ' + ${appName} + ' was not registered; make sure the entry module calls renderWithQiankun from "vite-plugin-qiankun-strong/dist/helper" synchronously');
       return;
     }
     __qkProxy.vitemount((props) => qiankunLifeCycle.mount(props));

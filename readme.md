@@ -26,8 +26,6 @@ export default {
 ```typescript
 // main.ts
 import { renderWithQiankun, qiankunWindow } from 'vite-plugin-qiankun-strong/dist/helper';
-// 推荐的固定写法（构建期注入应用名，不依赖 window.proxy）：
-// import { renderWithQiankun, qiankunWindow } from 'virtual:vite-plugin-qiankun-strong';
 
 // some code
 renderWithQiankun({
