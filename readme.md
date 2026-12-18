@@ -23,6 +23,8 @@ export default {
 ```
 ###### 2、在入口文件里面写入乾坤的生命周期配置
 
+旧版单应用写法保持完全兼容：
+
 ```typescript
 // main.ts
 import { renderWithQiankun, qiankunWindow } from 'vite-plugin-qiankun-strong/dist/helper';
@@ -51,6 +53,26 @@ if (!qiankunWindow.__POWERED_BY_QIANKUN__) {
 }
 ```
 
+多微应用并发场景（同一页面同时运行路由型子应用与组件型子应用），可选地显式传入应用名，避免依赖全局单槽位 `window.proxy`：
+
+```typescript
+// main.ts
+import { renderWithQiankun, isPoweredByQiankun, getQiankunWindow } from 'vite-plugin-qiankun-strong/dist/helper';
+
+// 与 vite.config.ts 中插件传入的应用名保持一致
+const qiankunName = 'myMicroAppName';
+
+renderWithQiankun({
+  // ...生命周期
+}, qiankunName);
+
+if (!isPoweredByQiankun(qiankunName)) {
+  render({});
+}
+```
+
+> `renderWithQiankun(lifeCycle, qiankunName?)`、`getQiankunWindow(qiankunName?)`、`isPoweredByQiankun(qiankunName?)` 中的 `qiankunName` 都是可选参数：不传时回退旧行为，仍依赖模块求值时的 `window.proxy` 单槽位。
+
 ###### 3、dev下作为子应用调试
 
 > 因为开发环境作为子应用时与热更新插件（可能与其他修改html的插件也会存在冲突）有冲突，所以需要额外的调试配置
@@ -74,15 +96,17 @@ const baseConfig: UserConfig = {
 ```
 上面例子中 `useDevMode = true` 则不使用热更新插件，`useDevMode = false` 则能使用热更新，但无法作为子应用加载。
 
-###### 4、其它使用注意点 `qiankunWindow`
+###### 4、其它使用注意点 `qiankunWindow` / `getQiankunWindow`
 
-因为es模块加载与`qiankun`的实现方式有些冲突，所以使用本插件实现的`qiankun`微应用里面没有运行在js沙盒中。所以在不可避免需要设置window上的属性时，尽量显示的操作js沙盒，否则可能会对其它子应用产生副作用。qiankun沙盒使用方式
+因为es模块加载与`qiankun`的实现方式有些冲突，所以使用本插件实现的`qiankun`微应用里面没有运行在js沙盒中。所以在不可避免需要设置window上的属性时，尽量显示的操作js沙盒，否则可能会对其它子应用产生副作用。多应用并发场景建议使用 `getQiankunWindow(qiankunName)` 获取当前应用对应的沙盒 window。
 ```typescript
-import { qiankunWindow } from 'vite-plugin-qiankun-strong/dist/helper';
+import { getQiankunWindow, isPoweredByQiankun } from 'vite-plugin-qiankun-strong/dist/helper';
+
+const qiankunWindow = getQiankunWindow('myMicroAppName')
 
 qiankunWindow.customxxx = 'ssss'
 
-if (qiankunWindow.__POWERED_BY_QIANKUN__) {
+if (isPoweredByQiankun('myMicroAppName')) {
   console.log('我正在作为子应用运行')
 }
 

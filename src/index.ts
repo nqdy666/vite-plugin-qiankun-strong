@@ -1,9 +1,6 @@
 import cheerio, { CheerioAPI, Element } from 'cheerio'
 import { PluginOption } from 'vite'
 
-export const VIRTUAL_MODULE_ID = 'virtual:vite-plugin-qiankun-strong'
-const RESOLVED_VIRTUAL_MODULE_ID = '\0' + VIRTUAL_MODULE_ID
-
 const createQiankunHelper = (qiankunName: string) => {
   const appName = JSON.stringify(qiankunName)
   return `
@@ -77,40 +74,6 @@ const createImportFinallyResolve = (qiankunName: string) => {
   `
 }
 
-const createVirtualModuleCode = (qiankunName: string) => {
-  const appName = JSON.stringify(qiankunName)
-  return `
-const __qkAppName = ${appName};
-
-export const qiankunName = __qkAppName;
-
-export const getQiankunWindow = () => {
-  if (typeof window === 'undefined') return {};
-  const hooks = window.__QIANKUN_PLUGIN_HOOKS__;
-  const hook = hooks && hooks[__qkAppName];
-  if (hook && hook.proxy) return hook.proxy;
-  return window;
-};
-
-export const qiankunWindow = getQiankunWindow();
-
-export const isQiankun = () => {
-  const win = getQiankunWindow();
-  return !!(win && win.__POWERED_BY_QIANKUN__);
-};
-
-export const renderWithQiankun = (qiankunLifeCycle) => {
-  if (!isQiankun()) return;
-  if (!window.moudleQiankunAppLifeCycles) {
-    window.moudleQiankunAppLifeCycles = {};
-  }
-  window.moudleQiankunAppLifeCycles[__qkAppName] = qiankunLifeCycle;
-};
-
-export default renderWithQiankun;
-`
-}
-
 export type MicroOption = {
   useDevMode?: boolean
 }
@@ -157,20 +120,6 @@ const htmlPlugin: PluginFn = (qiankunName, microOption = {}) => {
   return {
     name: 'qiankun-html-transform',
 
-    resolveId (id) {
-      if (id === VIRTUAL_MODULE_ID) {
-        return RESOLVED_VIRTUAL_MODULE_ID
-      }
-      return null
-    },
-
-    load (id) {
-      if (id === RESOLVED_VIRTUAL_MODULE_ID) {
-        return createVirtualModuleCode(qiankunName)
-      }
-      return null
-    },
-
     configResolved (config) {
       isProduction = config.command === 'build' || config.isProduction
       base = config.base
@@ -191,7 +140,7 @@ const htmlPlugin: PluginFn = (qiankunName, microOption = {}) => {
               module2DynamicImport($, $(`script[src=${base}@vite/client]`).get(0))
               htmlStr = $.html()
             }
-            end(htmlStr, ...rest)
+            return end(htmlStr, ...rest)
           }
           next()
         })

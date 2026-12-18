@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-qiankun-strong",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "vite for qiankun",
   "module": "es/index.js",
   "main": "dist/index.js",
@@ -29,6 +29,16 @@
     "es"
   ],
   "homepage": "https://github.com/nqdy666/vite-plugin-qiankun-strong",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nqdy666/vite-plugin-qiankun-strong.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nqdy666/vite-plugin-qiankun-strong/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
   "author": "markteng",
   "license": "MIT",
   "dependencies": {

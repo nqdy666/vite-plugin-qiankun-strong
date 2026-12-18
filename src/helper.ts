@@ -63,4 +63,9 @@ export const renderWithQiankun = (qiankunLifeCycle: QiankunLifeCycle, qiankunNam
   }
 }
 
+export const isPoweredByQiankun = (qiankunName?: string): boolean => {
+  const targetWindow = qiankunName ? getQiankunWindow(qiankunName) : qiankunWindow
+  return !!(targetWindow && targetWindow.__POWERED_BY_QIANKUN__)
+}
+
 export default renderWithQiankun

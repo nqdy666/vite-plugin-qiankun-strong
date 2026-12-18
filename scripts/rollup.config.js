@@ -37,7 +37,8 @@ function genConfig (name) {
     external: opts.external,
     plugins: [
       ts({
-        tsconfig: './tsconfig.json'
+        tsconfig: './tsconfig.json',
+        include: ['**/*.ts', '**/*.tsx'],
       }),
     ],
     output: {
